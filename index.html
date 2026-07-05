@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nexora VR — NexOps Automation Console</title>
+<meta name="description" content="AI-powered VR training operations console. Headset fleet, live sessions, learner analytics and automated insights in one holographic dashboard." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='M15 2 L27 15 L15 28 L3 15 Z' fill='none' stroke='%2322d3ee' stroke-width='2'/%3E%3Cpath d='M15 8 L21 15 L15 22 L9 15 Z' fill='none' stroke='%238b5cf6' stroke-width='2'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;600;700&display=swap" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+
+<style>
+/* ============================================================
+   NEXORA VR — NexOps Automation Console
+   Aesthetic: deep-space holographic HUD — neon cyan/magenta,
+   wireframe 3D, perspective grid, glassmorphism, scanlines.
+   ============================================================ */
+:root {
+  --void: #04051a;
+  --panel: rgba(16, 20, 52, 0.55);
+  --panel-2: rgba(22, 26, 64, 0.75);
+  --line: rgba(84, 110, 255, 0.22);
+  --cyan: #22e0f5;
+  --magenta: #f062f9;
+  --violet: #8b5cf6;
+  --ink: #f2f5ff;
+  --dim: rgba(236, 240, 255, 0.82);
+  --faint: rgba(236, 240, 255, 0.62);
+  --ok: #3ef2a5;
+  --warn: #ffc857;
+  --bad: #ff5d8f;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--void); color: var(--ink);
+  font-family: 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.5;
+  overflow-x: hidden;
+}
+h1, h2, h3 { margin: 0; font-family: 'Orbitron', monospace; letter-spacing: 0.04em; }
+
+/* ---- animated space backdrop: nebula + stars + perspective grid ---- */
+.bg {
+  position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(900px 500px at 80% -5%, rgba(139,92,246,0.28), transparent 60%),
+    radial-gradient(700px 420px at 10% 20%, rgba(34,224,245,0.14), transparent 55%),
+    radial-gradient(800px 500px at 60% 110%, rgba(240,98,249,0.16), transparent 60%),
+    var(--void);
+}
+#stars { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.gridfloor {
+  position: fixed; left: -30%; right: -30%; bottom: -12%; height: 44vh; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(rgba(34,224,245,0.16) 1.5px, transparent 1.5px) 0 0 / 100% 42px,
+    linear-gradient(90deg, rgba(34,224,245,0.16) 1.5px, transparent 1.5px) 0 0 / 42px 100%;
+  transform: perspective(420px) rotateX(62deg);
+  mask-image: linear-gradient(to top, rgba(0,0,0,0.9), transparent);
+  animation: gridmove 5s linear infinite;
+}
+@keyframes gridmove { from { background-position: 0 0, 0 0; } to { background-position: 0 42px, 0 0; } }
+
+/* subtle CRT scanlines over everything */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 60; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,0.016) 0 1px, transparent 1px 3px);
+}
+
+/* ============ layout ============ */
+.app { display: grid; grid-template-columns: 236px 1fr; min-height: 100vh; }
+
+/* ---- sidebar ---- */
+aside {
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 22px 14px;
+  background: rgba(8, 10, 34, 0.78); backdrop-filter: blur(14px);
+  border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 3px;
+}
+.logo { display: flex; align-items: center; gap: 10px; padding: 2px 8px 16px; }
+.logo svg { filter: drop-shadow(0 0 6px rgba(34,224,245,0.8)); }
+.logo b { font-family: 'Orbitron'; font-size: 16px; letter-spacing: 0.06em; }
+.logo b i { color: var(--cyan); font-style: normal; }
+.logo span { display: block; font-size: 9.5px; color: var(--faint); letter-spacing: 0.28em; text-transform: uppercase; }
+.ai-chip {
+  margin: 0 6px 14px; padding: 7px 12px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  border: 1px solid rgba(240,98,249,0.45); color: var(--magenta);
+  background: rgba(240,98,249,0.08); display: flex; align-items: center; gap: 8px;
+  box-shadow: 0 0 14px rgba(240,98,249,0.18) inset;
+}
+.ai-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--magenta); animation: pulse 2s infinite; }
+@keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(240,98,249,.55)} 70%{box-shadow:0 0 0 8px rgba(240,98,249,0)} 100%{box-shadow:0 0 0 0 rgba(240,98,249,0)} }
+
+nav a {
+  display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px;
+  color: var(--dim); font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none;
+  border: 1px solid transparent; transition: all .15s;
+}
+nav a:hover { color: var(--ink); background: rgba(84,110,255,0.10); }
+nav a.active {
+  color: var(--cyan); background: rgba(34,224,245,0.08);
+  border-color: rgba(34,224,245,0.35); box-shadow: 0 0 16px rgba(34,224,245,0.15) inset, 0 0 10px rgba(34,224,245,0.12);
+}
+nav .n-ico { width: 18px; text-align: center; }
+nav .sect { font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--faint); padding: 14px 12px 5px; }
+.side-foot { margin-top: auto; padding: 14px 8px 2px; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: center; }
+.avatar {
+  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--cyan), var(--violet));
+  display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; color: #041018;
+}
+.side-foot b { font-size: 12.5px; display: block; }
+.side-foot span { font-size: 10.5px; color: var(--faint); }
+
+/* ---- main ---- */
+main { padding: 24px 28px 70px; max-width: 1250px; width: 100%; }
+.topbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.topbar h1 {
+  font-size: 24px; font-weight: 800;
+  background: linear-gradient(90deg, var(--cyan), var(--magenta));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 12px rgba(34,224,245,0.35));
+}
+.topbar .date { color: var(--faint); font-size: 12.5px; margin-top: 5px; letter-spacing: 0.06em; }
+.btn {
+  padding: 11px 20px; border-radius: 11px; border: 1px solid transparent; cursor: pointer;
+  font-weight: 700; font-size: 13px; font-family: 'Inter'; transition: all .15s;
+}
+.btn-neon {
+  background: linear-gradient(90deg, var(--cyan), var(--violet)); color: #041018;
+  box-shadow: 0 0 22px rgba(34,224,245,0.45);
+}
+.btn-neon:hover { transform: translateY(-2px); box-shadow: 0 0 30px rgba(34,224,245,0.7); }
+.btn-ghost { background: transparent; color: var(--cyan); border-color: rgba(34,224,245,0.4); }
+.btn-ghost:hover { background: rgba(34,224,245,0.08); }
+
+/* ---- HUD glass card with corner brackets ---- */
+.card {
+  position: relative; background: var(--panel); backdrop-filter: blur(12px);
+  border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px;
+  box-shadow: 0 18px 50px rgba(2,3,18,0.6);
+}
+.card::before, .card::after {
+  content: ""; position: absolute; width: 16px; height: 16px; pointer-events: none;
+}
+.card::before { top: -1px; left: -1px; border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); border-top-left-radius: 13px; }
+.card::after { bottom: -1px; right: -1px; border-bottom: 2px solid var(--magenta); border-right: 2px solid var(--magenta); border-bottom-right-radius: 13px; }
+.card h3 { font-size: 13px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cyan); }
+.card .h-sub { font-size: 11.5px; color: var(--faint); margin: 3px 0 14px; }
+
+/* ---- status banner + hero cube ---- */
+.banner { display: grid; grid-template-columns: 1fr 150px; gap: 16px; align-items: center; margin-bottom: 16px; }
+.banner-facts { display: flex; gap: 26px; flex-wrap: wrap; margin-top: 10px; }
+.banner-facts div b { font-family: 'Orbitron'; font-size: 19px; color: var(--ink); display: block; text-shadow: 0 0 14px rgba(34,224,245,0.5); }
+.banner-facts div span { font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.08em; }
+.sync { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--faint); margin-top: 12px; }
+.sync i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: pulse 2s infinite; }
+
+/* rotating wireframe cube */
+.scene { width: 110px; height: 110px; perspective: 500px; margin: 0 auto; }
+.cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; animation: spincube 12s linear infinite; }
+@keyframes spincube { from { transform: rotateX(-18deg) rotateY(0); } to { transform: rotateX(-18deg) rotateY(360deg); } }
+.cube div {
+  position: absolute; inset: 0; border: 1.5px solid var(--cyan);
+  background: rgba(34,224,245,0.05); box-shadow: 0 0 18px rgba(34,224,245,0.25) inset;
+}
+.cube div:nth-child(1) { transform: translateZ(55px); }
+.cube div:nth-child(2) { transform: rotateY(180deg) translateZ(55px); border-color: var(--magenta); }
+.cube div:nth-child(3) { transform: rotateY(90deg) translateZ(55px); }
+.cube div:nth-child(4) { transform: rotateY(-90deg) translateZ(55px); border-color: var(--violet); }
+.cube div:nth-child(5) { transform: rotateX(90deg) translateZ(55px); }
+.cube div:nth-child(6) { transform: rotateX(-90deg) translateZ(55px); border-color: var(--magenta); }
+
+/* ---- KPIs ---- */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+.kpi .lbl { font-size: 10.5px; font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: 0.12em; }
+.kpi .val { font-family: 'Orbitron'; font-size: 27px; font-weight: 800; margin-top: 7px; text-shadow: 0 0 18px rgba(34,224,245,0.45); }
+.kpi .sub { font-size: 11.5px; color: var(--faint); margin-top: 5px; }
+.delta { font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; margin-left: 8px; vertical-align: 4px; font-family: 'Inter'; }
+.d-up { color: var(--ok); background: rgba(62,242,165,0.10); border: 1px solid rgba(62,242,165,0.35); }
+.d-down { color: var(--bad); background: rgba(255,93,143,0.10); border: 1px solid rgba(255,93,143,0.35); }
+
+/* ---- quick actions ---- */
+.qa { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px; }
+.qa button {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 13px 8px;
+  cursor: pointer; text-align: center; color: var(--ink); font-family: 'Inter'; transition: all .15s;
+}
+.qa button:hover { border-color: rgba(34,224,245,0.55); box-shadow: 0 0 18px rgba(34,224,245,0.18); transform: translateY(-2px); }
+.qa .qi { font-size: 19px; }
+.qa b { display: block; font-size: 12px; margin-top: 5px; }
+.qa span { font-size: 10.5px; color: var(--faint); }
+
+.cols { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 14px; }
+
+/* ---- insights / feed ---- */
+.insight { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.insight:first-of-type { border-top: none; }
+.badge { flex-shrink: 0; font-size: 10px; font-weight: 800; padding: 4px 10px; border-radius: 999px; height: fit-content; letter-spacing: 0.06em; text-transform: uppercase; }
+.b-risk { color: var(--bad); border: 1px solid rgba(255,93,143,0.4); background: rgba(255,93,143,0.08); }
+.b-good { color: var(--ok); border: 1px solid rgba(62,242,165,0.4); background: rgba(62,242,165,0.08); }
+.b-opp { color: var(--warn); border: 1px solid rgba(255,200,87,0.4); background: rgba(255,200,87,0.08); }
+.insight p { margin: 0; font-size: 13px; color: var(--ink); }
+.insight .act { font-size: 12px; font-weight: 700; color: var(--cyan); cursor: pointer; display: inline-block; margin-top: 4px; }
+
+.feed-item { display: flex; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.feed-item:first-of-type { border-top: none; }
+.feed-item i { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); margin-top: 6px; flex-shrink: 0; box-shadow: 0 0 8px var(--cyan); }
+.feed-item span { color: var(--faint); font-size: 11px; }
+.feed-new { animation: fadein .5s ease; background: rgba(34,224,245,0.06); margin: 0 -10px; padding: 9px 10px; border-radius: 8px; border-top: none; }
+@keyframes fadein { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; } }
+
+/* ---- tables ---- */
+table.data { width: 100%; border-collapse: collapse; }
+table.data th {
+  text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em;
+  color: var(--faint); padding: 9px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; cursor: default;
+}
+table.data th.sortable { cursor: pointer; } table.data th.sortable:hover { color: var(--cyan); }
+table.data td { padding: 11px 8px; border-bottom: 1px solid rgba(84,110,255,0.12); font-size: 13px; vertical-align: middle; }
+table.data tr:last-child td { border-bottom: none; }
+table.data tbody tr:hover td { background: rgba(34,224,245,0.04); }
+.st { font-size: 10.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; white-space: nowrap; letter-spacing: 0.04em; }
+.s-ok { color: var(--ok); border: 1px solid rgba(62,242,165,0.4); background: rgba(62,242,165,0.07); }
+.s-warn { color: var(--warn); border: 1px solid rgba(255,200,87,0.4); background: rgba(255,200,87,0.07); }
+.s-bad { color: var(--bad); border: 1px solid rgba(255,93,143,0.4); background: rgba(255,93,143,0.07); }
+.s-live { color: var(--magenta); border: 1px solid rgba(240,98,249,0.45); background: rgba(240,98,249,0.08); }
+.bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,0.07); overflow: hidden; min-width: 80px; }
+.bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--cyan), var(--violet)); box-shadow: 0 0 8px rgba(34,224,245,0.6); }
+.bar i.warn { background: linear-gradient(90deg, var(--warn), var(--bad)); }
+.mini { padding: 6px 13px; border-radius: 8px; border: 1px solid rgba(34,224,245,0.35); background: transparent; color: var(--cyan); font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.mini:hover { background: rgba(34,224,245,0.1); box-shadow: 0 0 12px rgba(34,224,245,0.25); }
+.resolved { opacity: 0.4; }
+
+/* ---- filters / search ---- */
+.filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.filters button {
+  padding: 6px 15px; border-radius: 999px; border: 1px solid var(--line); background: transparent;
+  font-size: 11.5px; font-weight: 700; color: var(--dim); cursor: pointer; letter-spacing: 0.04em;
+}
+.filters button.on { color: var(--cyan); border-color: rgba(34,224,245,0.5); background: rgba(34,224,245,0.08); box-shadow: 0 0 12px rgba(34,224,245,0.15); }
+.searchbar {
+  width: 100%; max-width: 360px; padding: 11px 16px; border-radius: 11px; margin-bottom: 13px;
+  border: 1px solid var(--line); background: rgba(10,13,38,0.7); color: var(--ink); font-size: 13.5px; outline: none;
+}
+.searchbar:focus { border-color: rgba(34,224,245,0.6); box-shadow: 0 0 14px rgba(34,224,245,0.2); }
+.view-head { color: var(--dim); font-size: 13px; margin: 0 0 14px; }
+
+/* ---- SPA views ---- */
+.view { display: none; }
+.view.on { display: block; animation: viewin .3s ease; }
+@keyframes viewin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+
+/* ---- module cards ---- */
+.modgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.mod { padding: 16px 18px; }
+.mod .cat { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--magenta); font-weight: 800; }
+.mod h4 { margin: 6px 0 2px; font-size: 14.5px; font-family: 'Inter'; font-weight: 700; }
+.mod .meta { font-size: 11.5px; color: var(--faint); margin-bottom: 10px; }
+.mod .pct { font-family: 'Orbitron'; font-size: 13px; color: var(--cyan); margin-top: 7px; }
+
+/* ---- sessions ---- */
+.sess { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-top: 1px solid var(--line); }
+.sess:first-of-type { border-top: none; }
+.sess .who b { display: block; font-size: 13.5px; }
+.sess .who span { font-size: 11.5px; color: var(--faint); }
+.sess .bar { flex: 1; }
+.sess .t { font-family: 'Orbitron'; font-size: 12px; color: var(--cyan); white-space: nowrap; }
+
+/* ---- copilot chat ---- */
+.chatbox { max-width: 780px; }
+.chatlog { display: flex; flex-direction: column; gap: 10px; min-height: 220px; max-height: 380px; overflow-y: auto; padding-bottom: 10px; }
+.msg { padding: 10px 14px; border-radius: 12px; font-size: 13px; max-width: 88%; white-space: pre-line; }
+.m-user { background: rgba(240,98,249,0.12); border: 1px solid rgba(240,98,249,0.3); align-self: flex-end; }
+.m-ai { background: rgba(34,224,245,0.06); border: 1px solid rgba(34,224,245,0.25); align-self: flex-start; }
+.sugg { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.sugg button {
+  text-align: left; padding: 10px 14px; border-radius: 11px; border: 1px dashed var(--line);
+  background: transparent; cursor: pointer; font-size: 12.5px; color: var(--cyan); font-weight: 600;
+}
+.sugg button:hover { border-color: rgba(34,224,245,0.6); }
+.chat-input { display: flex; gap: 8px; }
+.chat-input input { flex: 1; padding: 12px 15px; border-radius: 11px; border: 1px solid var(--line); background: rgba(10,13,38,0.7); color: var(--ink); font-size: 13px; outline: none; }
+.chat-input input:focus { border-color: rgba(34,224,245,0.6); }
+
+/* ---- scenario pipeline ---- */
+.pipe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 14px 0 18px; }
+.stage { text-align: center; padding: 14px 8px; border-radius: 12px; border: 1px solid var(--line); background: rgba(10,13,38,0.5); position: relative; }
+.stage.done { border-color: rgba(62,242,165,0.45); }
+.stage.doing { border-color: rgba(34,224,245,0.6); box-shadow: 0 0 18px rgba(34,224,245,0.2); }
+.stage .si { font-size: 19px; }
+.stage b { display: block; font-size: 11.5px; margin-top: 5px; }
+.stage span { font-size: 10px; color: var(--faint); }
+
+/* ---- report gen ---- */
+.gen-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; margin-bottom: 16px; }
+.gen-row label { font-size: 11px; font-weight: 700; color: var(--dim); display: block; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.08em; }
+.gen-row select {
+  width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: rgba(10,13,38,0.8); color: var(--ink); font-size: 13px;
+}
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2.5px solid rgba(4,16,24,.3); border-top-color: #041018; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 7px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 1024px) {
+  .kpis { grid-template-columns: 1fr 1fr; }
+  .qa { grid-template-columns: repeat(3, 1fr); }
+  .cols { grid-template-columns: 1fr; }
+  .modgrid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 760px) {
+  .app { grid-template-columns: 1fr; }
+  aside { position: relative; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  nav { display: flex; flex-wrap: wrap; gap: 2px; }
+  nav .sect, .side-foot, .ai-chip { display: none; }
+  main { padding: 18px 14px 70px; }
+  .kpis, .modgrid { grid-template-columns: 1fr; }
+  .qa { grid-template-columns: 1fr 1fr; }
+  .banner { grid-template-columns: 1fr; }
+  .scene { display: none; }
+  .gen-row { grid-template-columns: 1fr 1fr; }
+  .pipe { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<canvas id="stars"></canvas>
+<div class="gridfloor"></div>
+
+<div class="app">
+  <!-- ================= SIDEBAR ================= -->
+  <aside>
+    <div class="logo">
+      <svg width="32" height="32" viewBox="0 0 30 30" fill="none">
+        <path d="M15 2 L27 15 L15 28 L3 15 Z" stroke="#22e0f5" stroke-width="1.7"/>
+        <path d="M15 8 L21 15 L15 22 L9 15 Z" stroke="#8b5cf6" stroke-width="1.7"/>
+      </svg>
+      <div><b>NEX<i>ORA</i></b><span>NexOps Console</span></div>
+    </div>
+    <div class="ai-chip"><i></i> AI AUTOMATION · ONLINE</div>
+
+    <nav id="nav">
+      <a class="active" data-view="dashboard"><span class="n-ico">◈</span> Command Deck</a>
+      <a data-view="sessions"><span class="n-ico">⦿</span> Live Sessions</a>
+      <a data-view="fleet"><span class="n-ico">🥽</span> Headset Fleet</a>
+      <div class="sect">Training</div>
+      <a data-view="modules"><span class="n-ico">🧊</span> VR Modules</a>
+      <a data-view="learners"><span class="n-ico">👤</span> Learners</a>
+      <a data-view="analytics"><span class="n-ico">📡</span> Analytics</a>
+      <div class="sect">Automation</div>
+      <a data-view="alerts"><span class="n-ico">⚠</span> Alerts</a>
+      <a data-view="studio"><span class="n-ico">⚙</span> Scenario Studio</a>
+      <a data-view="copilot"><span class="n-ico">✦</span> AI Copilot</a>
+      <a data-view="reports"><span class="n-ico">▤</span> Reports</a>
+    </nav>
+
+    <div class="side-foot">
+      <div class="avatar">GX</div>
+      <div><b>Gerald Xu</b><span>VR Ops Director</span></div>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main>
+    <div class="topbar">
+      <div>
+        <h1 id="viewTitle">COMMAND DECK</h1>
+        <div class="date" id="today">—</div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-ghost" onclick="toast()">⤓ Export snapshot</button>
+        <button class="btn btn-neon" onclick="go('copilot')">✦ Ask Nexora AI</button>
+      </div>
+    </div>
+
+    <!-- ============ VIEW: DASHBOARD ============ -->
+    <section class="view on" id="view-dashboard">
+      <div class="card banner">
+        <div>
+          <h3>ACME MANUFACTURING · TRAINING GRID STATUS: NOMINAL</h3>
+          <div class="banner-facts">
+            <div><b id="cHeadsets">0</b><span>headsets online</span></div>
+            <div><b id="cSessions">0</b><span>sessions today</span></div>
+            <div><b>94.2%</b><span>avg completion</span></div>
+            <div><b id="cHours">0</b><span>ops-hours automated</span></div>
+          </div>
+          <div class="sync"><i></i> Telemetry streaming from 3 sites · last packet 0.4s ago</div>
+        </div>
+        <div class="scene"><div class="cube"><div></div><div></div><div></div><div></div><div></div><div></div></div></div>
+      </div>
+
+      <div class="kpis">
+        <div class="card kpi"><div class="lbl">Active learners in VR</div><div class="val">61<span class="delta d-up">▲ 9%</span></div><div class="sub">across Safety · Repair · Service sims</div></div>
+        <div class="card kpi"><div class="lbl">Sessions auto-scheduled</div><div class="val">348<span class="delta d-up">▲ 14%</span></div><div class="sub">this week — zero manual rostering</div></div>
+        <div class="card kpi"><div class="lbl">Skill score (fleet avg)</div><div class="val">86.4<span class="delta d-up">▲ 5.2</span></div><div class="sub">AI coaching hints enabled in 74% of sims</div></div>
+        <div class="card kpi"><div class="lbl">Incidents flagged</div><div class="val">3<span class="delta d-down">2 open</span></div><div class="sub">auto-detected by anomaly engine</div></div>
+      </div>
+
+      <div class="qa">
+        <button onclick="go('sessions')"><div class="qi">⦿</div><b>Watch live</b><span>12 in progress</span></button>
+        <button onclick="go('fleet')"><div class="qi">🥽</div><b>Fleet check</b><span>2 low battery</span></button>
+        <button onclick="go('studio')"><div class="qi">⚙</div><b>Deploy scenario</b><span>v2.4 ready</span></button>
+        <button onclick="go('alerts')"><div class="qi">⚠</div><b>Review alerts</b><span>2 open</span></button>
+        <button onclick="go('reports')"><div class="qi">▤</div><b>Board report</b><span>1-click</span></button>
+      </div>
+
+      <div class="cols">
+        <div class="stack">
+          <div class="card">
+            <h3>Sessions — last 14 days</h3>
+            <div class="h-sub">Auto-scheduled by AI vs manually booked</div>
+            <canvas id="sessChart" height="115"></canvas>
+          </div>
+          <div class="card">
+            <h3>✦ AI Insights</h3>
+            <div class="h-sub">Generated 3 min ago from live telemetry</div>
+            <div class="insight">
+              <span class="badge b-risk">Anomaly</span>
+              <div><p><b>Hydraulic Press sim v2.3</b> — 41% of learners fail step 5 (valve lockout). Heatmap shows gaze never reaches the valve indicator. Recommend moving the indicator into the primary FOV.</p><span class="act" onclick="go('studio')">Open in Scenario Studio →</span></div>
+            </div>
+            <div class="insight">
+              <span class="badge b-good">Auto-resolved</span>
+              <div><p>17 headsets at Austin were auto-updated to firmware 5.2.1 overnight after crash telemetry spiked on 5.2.0. Crash rate back to 0.02%.</p><span class="act" onclick="go('fleet')">View fleet →</span></div>
+            </div>
+            <div class="insight">
+              <span class="badge b-opp">Opportunity</span>
+              <div><p>Learners who replay <b>Forklift Spotting</b> within 48h score 12 pts higher. Auto-scheduling a second rep for 89 eligible learners would lift site average ~3.8%.</p><span class="act" onclick="toast()">Approve auto-schedule →</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <h3>Skill distribution</h3>
+            <div class="h-sub">All active learners</div>
+            <canvas id="skillChart" height="180"></canvas>
+          </div>
+          <div class="card">
+            <h3>Live automation feed</h3>
+            <div class="h-sub">The platform working in real time</div>
+            <div id="feed">
+              <div class="feed-item"><i></i><div>Session results for 8 learners synced &amp; scored<div><span>just now</span></div></div></div>
+              <div class="feed-item"><i></i><div>Headset DTR-114 flagged: battery health 71% — replacement ticket raised<div><span>2m ago</span></div></div></div>
+              <div class="feed-item"><i></i><div>Weekly compliance digest emailed to 4 site managers<div><span>9m ago</span></div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: LIVE SESSIONS ============ -->
+    <section class="view" id="view-sessions">
+      <p class="view-head">12 learners in headsets right now — progress streams in live, scores post automatically on completion.</p>
+      <div class="card">
+        <h3>In progress</h3>
+        <div class="h-sub">Bars advance in real time</div>
+        <div id="sessList"></div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: FLEET ============ -->
+    <section class="view" id="view-fleet">
+      <p class="view-head">54 headsets across 3 sites. Firmware, battery and health are monitored automatically — you only see what needs a human.</p>
+      <input class="searchbar" placeholder="Search device ID or site…" oninput="renderFleet(this.value, fleetFilter)" />
+      <div class="filters" id="fleetFilters">
+        <button class="on" data-f="all">All</button>
+        <button data-f="ok">Healthy</button>
+        <button data-f="warn">Attention</button>
+        <button data-f="bad">Fault</button>
+      </div>
+      <div class="card">
+        <table class="data">
+          <thead><tr><th>Device</th><th>Site</th><th>Battery</th><th>Firmware</th><th>Status</th><th></th></tr></thead>
+          <tbody id="fleetBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: MODULES ============ -->
+    <section class="view" id="view-modules">
+      <p class="view-head">Training simulations in production. Completion and difficulty are tuned automatically from telemetry.</p>
+      <div class="filters" id="modFilters">
+        <button class="on" data-f="all">All</button>
+        <button data-f="Safety">Safety</button>
+        <button data-f="Repair">Equipment Repair</button>
+        <button data-f="Soft Skills">Soft Skills</button>
+      </div>
+      <div class="modgrid" id="modGrid"></div>
+    </section>
+
+    <!-- ============ VIEW: LEARNERS ============ -->
+    <section class="view" id="view-learners">
+      <p class="view-head">All learners with live skill telemetry. Sort by any column header.</p>
+      <input class="searchbar" placeholder="Search name or department…" oninput="learnerQ=this.value;renderLearners()" />
+      <div class="card">
+        <table class="data">
+          <thead><tr>
+            <th class="sortable" onclick="sortLearners('n')">Learner ⇅</th>
+            <th>Department</th>
+            <th class="sortable" onclick="sortLearners('done')">Modules done ⇅</th>
+            <th class="sortable" onclick="sortLearners('score')">Skill score ⇅</th>
+            <th>Level</th>
+          </tr></thead>
+          <tbody id="learnerBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: ANALYTICS ============ -->
+    <section class="view" id="view-analytics">
+      <p class="view-head">Cross-site performance, auto-refreshed from headset telemetry every 15 minutes.</p>
+      <div class="cols">
+        <div class="card"><h3>Completion by module</h3><div class="h-sub">Fleet-wide, last 30 days</div><canvas id="modChart" height="150"></canvas></div>
+        <div class="card"><h3>Score trend by site</h3><div class="h-sub">Weekly averages</div><canvas id="siteChart" height="150"></canvas></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Time saved by automation</h3>
+        <div class="h-sub">Ops-hours per week the platform handles without humans</div>
+        <canvas id="autoChart" height="90"></canvas>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: ALERTS ============ -->
+    <section class="view" id="view-alerts">
+      <p class="view-head">Anomaly engine watches every session, device and deadline. Open items: <b id="alertCount" style="color:var(--bad)">—</b></p>
+      <div class="card"><table class="data"><tbody id="alertBody"></tbody></table></div>
+    </section>
+
+    <!-- ============ VIEW: SCENARIO STUDIO ============ -->
+    <section class="view" id="view-studio">
+      <p class="view-head">Push a new simulation build to the whole fleet — the pipeline validates, stages and deploys automatically.</p>
+      <div class="card">
+        <h3>Hydraulic Press sim — v2.4</h3>
+        <div class="h-sub">Changelog: valve indicator moved into primary FOV (per AI insight NX-1182) · 2 new coaching hints</div>
+        <div class="pipe" id="pipe">
+          <div class="stage done"><div class="si">🧊</div><b>Build</b><span>passed</span></div>
+          <div class="stage done"><div class="si">🧪</div><b>Sim validation</b><span>142 checks</span></div>
+          <div class="stage" id="st2"><div class="si">🛰</div><b>Stage to sites</b><span>waiting</span></div>
+          <div class="stage" id="st3"><div class="si">🥽</div><b>Fleet install</b><span>waiting</span></div>
+          <div class="stage" id="st4"><div class="si">⦿</div><b>Live</b><span>waiting</span></div>
+        </div>
+        <button class="btn btn-neon" id="deployBtn" onclick="deploy()">▶ Deploy v2.4 to fleet</button>
+        <span id="deployNote" style="margin-left:12px;font-size:12px;color:var(--faint)"></span>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: COPILOT ============ -->
+    <section class="view" id="view-copilot">
+      <p class="view-head">Ask anything about your VR training operation — answers come from live telemetry.</p>
+      <div class="card chatbox">
+        <div class="chatlog" id="chatlog">
+          <div class="msg m-ai">Command deck synced. I'm watching 54 headsets, 12 live sessions and 6 modules. What do you want to know?</div>
+        </div>
+        <div class="sugg">
+          <button onclick="ask(0)">Why did Equipment Repair completion drop this week?</button>
+          <button onclick="ask(1)">Which headsets need attention before Monday's safety drill?</button>
+          <button onclick="ask(2)">Draft a summary of this month's training ROI for the board</button>
+        </div>
+        <div class="chat-input">
+          <input id="chatInput" placeholder="Ask Nexora AI…" onkeydown="if(event.key==='Enter')freeAsk()" />
+          <button class="btn btn-neon" onclick="freeAsk()">Send</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: REPORTS ============ -->
+    <section class="view" id="view-reports">
+      <p class="view-head">Board-ready packs drafted from live data — charts, commentary and recommendations included.</p>
+      <div class="card">
+        <div class="gen-row">
+          <div><label>Scope</label><select id="repScope"><option>All sites</option><option>Detroit plant</option><option>Austin plant</option><option>Memphis warehouse</option></select></div>
+          <div><label>Report</label><select id="repType"><option>Training ROI summary</option><option>Safety readiness audit</option><option>Skill progression review</option><option>Fleet health report</option></select></div>
+          <div><label>Period</label><select id="repPeriod"><option>June 2026</option><option>Q2 2026</option><option>YTD 2026</option></select></div>
+          <button class="btn btn-neon" id="genBtn" onclick="genReport()">✦ Generate</button>
+        </div>
+        <div id="repOut" style="font-size:12.5px;color:var(--faint)">Pick options and generate — drafting takes ~8 seconds in production.</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ============================================================
+   NexOps demo logic — all client-side mock data
+   ============================================================ */
+
+/* ---- starfield backdrop ---- */
+(function stars() {
+  const c = document.getElementById("stars"), x = c.getContext("2d");
+  let W, H, pts;
+  function init() {
+    W = c.width = innerWidth; H = c.height = innerHeight;
+    pts = Array.from({ length: 130 }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      r: Math.random() * 1.4 + 0.3, p: Math.random() * Math.PI * 2,
+    }));
+  }
+  init(); addEventListener("resize", init);
+  (function draw(t) {
+    x.clearRect(0, 0, W, H);
+    for (const s of pts) {
+      const a = 0.25 + 0.55 * Math.abs(Math.sin(t / 1400 + s.p));
+      x.fillStyle = `rgba(180,220,255,${a})`;
+      x.beginPath(); x.arc(s.x, s.y, s.r, 0, 7); x.fill();
+    }
+    requestAnimationFrame(draw);
+  })(0);
+})();
+
+/* ---- header date ---- */
+document.getElementById("today").textContent =
+  new Date().toLocaleDateString("en-MY", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).toUpperCase() + " · GRID TIME " + new Date().toLocaleTimeString("en-MY", { hour: "2-digit", minute: "2-digit" });
+
+/* ---- SPA router ---- */
+const TITLES = {
+  dashboard: "COMMAND DECK", sessions: "LIVE SESSIONS", fleet: "HEADSET FLEET",
+  modules: "VR MODULES", learners: "LEARNERS", analytics: "ANALYTICS",
+  alerts: "ALERTS", studio: "SCENARIO STUDIO", copilot: "AI COPILOT", reports: "REPORTS",
+};
+function go(v) {
+  document.querySelectorAll(".view").forEach(x => x.classList.remove("on"));
+  document.getElementById("view-" + v).classList.add("on");
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("active", a.dataset.view === v));
+  document.getElementById("viewTitle").textContent = TITLES[v];
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll("#nav a").forEach(a => a.onclick = () => go(a.dataset.view));
+
+/* ---- animated counters ---- */
+function countUp(id, target, ms = 900) {
+  const el = document.getElementById(id); let t0;
+  requestAnimationFrame(function step(ts) {
+    if (!t0) t0 = ts;
+    const k = Math.min(1, (ts - t0) / ms);
+    el.textContent = Math.round(target * k).toLocaleString();
+    if (k < 1) requestAnimationFrame(step);
+  });
+}
+countUp("cHeadsets", 52); countUp("cSessions", 348); countUp("cHours", 126);
+
+/* ---- charts (neon palette) ---- */
+Chart.defaults.color = "rgba(236,240,255,0.8)";
+Chart.defaults.borderColor = "rgba(84,110,255,0.2)";
+const NEON = { c: "#22e0f5", m: "#f062f9", v: "#8b5cf6", g: "#3ef2a5", w: "#ffc857" };
+
+new Chart(sessChart, { type: "line", data: {
+  labels: Array.from({ length: 14 }, (_, i) => "D" + (i + 1)),
+  datasets: [
+    { label: "AI auto-scheduled", data: [38,42,45,41,50,22,12,48,52,49,56,60,26,14], borderColor: NEON.c, backgroundColor: "rgba(34,224,245,0.10)", fill: true, tension: .35, pointRadius: 0, borderWidth: 2.5 },
+    { label: "Manual", data: [9,7,8,6,5,2,1,6,5,4,4,3,1,1], borderColor: NEON.m, backgroundColor: "transparent", tension: .35, pointRadius: 0, borderWidth: 2, borderDash: [5,4] },
+  ]}, options: { plugins: { legend: { labels: { boxWidth: 10, font: { size: 11 } } } }, scales: { y: { beginAtZero: true } } } });
+
+new Chart(skillChart, { type: "doughnut", data: {
+  labels: ["Beginner", "Intermediate", "Advanced"],
+  datasets: [{ data: [21, 46, 33], backgroundColor: [NEON.m, NEON.v, NEON.c], borderWidth: 2, borderColor: "#0a0d26" }]},
+  options: { cutout: "64%", plugins: { legend: { position: "bottom", labels: { boxWidth: 9, font: { size: 11 } } } } } });
+
+/* analytics view charts */
+new Chart(modChart, { type: "bar", data: {
+  labels: ["Safety Drills", "Equip Repair", "Cust Service", "Sales Scripts", "Compliance"],
+  datasets: [{ data: [96, 87, 92, 84, 91], backgroundColor: [NEON.c, NEON.v, NEON.c, NEON.m, NEON.v], borderRadius: 5 }]},
+  options: { plugins: { legend: { display: false } }, scales: { y: { max: 100 } } } });
+
+new Chart(siteChart, { type: "line", data: {
+  labels: ["W1", "W2", "W3", "W4"],
+  datasets: [
+    { label: "Detroit", data: [81, 83, 85, 88], borderColor: NEON.c, tension: .3, pointRadius: 3 },
+    { label: "Austin", data: [78, 80, 84, 86], borderColor: NEON.m, tension: .3, pointRadius: 3 },
+    { label: "Memphis", data: [74, 75, 79, 83], borderColor: NEON.g, tension: .3, pointRadius: 3 },
+  ]}, options: { plugins: { legend: { labels: { boxWidth: 10, font: { size: 11 } } } } } });
+
+new Chart(autoChart, { type: "bar", data: {
+  labels: ["Scheduling", "Scoring & feedback", "Fleet management", "Reporting", "Escalations"],
+  datasets: [{ data: [34, 41, 22, 18, 11], backgroundColor: NEON.c, borderRadius: 5 }]},
+  options: { indexAxis: "y", plugins: { legend: { display: false } } } });
+
+/* ---- live sessions (progress advances on a timer) ---- */
+const SESSIONS = [
+  { n: "Aina Rahman", d: "Assembly A · Detroit", m: "Hydraulic Press — Emergency Shutdown", p: 72, t: 14 },
+  { n: "Marcus Lee", d: "Warehouse · Memphis", m: "Forklift Spotting Signals", p: 45, t: 8 },
+  { n: "Priya Nair", d: "Retail East", m: "Difficult Customer De-escalation", p: 88, t: 19 },
+  { n: "Tom Okafor", d: "Field Service", m: "HVAC Compressor Teardown", p: 31, t: 6 },
+  { n: "Sofia Reyes", d: "Assembly B · Austin", m: "Lockout / Tagout Basics", p: 58, t: 11 },
+];
+function renderSessions() {
+  document.getElementById("sessList").innerHTML = SESSIONS.map(s => `
+    <div class="sess">
+      <div class="who" style="min-width:170px"><b>${s.n}</b><span>${s.d}</span></div>
+      <div style="flex:1"><div style="font-size:12px;margin-bottom:5px">${s.m}</div><div class="bar"><i style="width:${Math.min(100, s.p)}%"></i></div></div>
+      <div class="t">${Math.min(100, Math.round(s.p))}% · ${s.t}m</div>
+      <span class="st s-live">LIVE</span>
+    </div>`).join("");
+}
+renderSessions();
+setInterval(() => {
+  SESSIONS.forEach(s => { if (s.p < 100) { s.p += Math.random() * 2.2; s.t += 0.15; } });
+  if (document.getElementById("view-sessions").classList.contains("on")) renderSessions();
+}, 2500);
+
+/* ---- fleet ---- */
+const FLEET = [
+  { id: "DTR-101", site: "Detroit", bat: 92, fw: "5.2.1", s: "ok" },
+  { id: "DTR-114", site: "Detroit", bat: 71, fw: "5.2.1", s: "warn", note: "battery health" },
+  { id: "AUS-203", site: "Austin", bat: 88, fw: "5.2.1", s: "ok" },
+  { id: "AUS-207", site: "Austin", bat: 17, fw: "5.2.1", s: "warn", note: "charge before 2pm drill" },
+  { id: "AUS-212", site: "Austin", bat: 0, fw: "5.1.9", s: "bad", note: "won't boot — RMA raised" },
+  { id: "MEM-301", site: "Memphis", bat: 95, fw: "5.2.1", s: "ok" },
+  { id: "MEM-308", site: "Memphis", bat: 64, fw: "5.2.1", s: "ok" },
+  { id: "MEM-311", site: "Memphis", bat: 12, fw: "5.2.0", s: "warn", note: "update pending + low charge" },
+];
+let fleetFilter = "all";
+const S_LABEL = { ok: ["Healthy", "s-ok"], warn: ["Attention", "s-warn"], bad: ["Fault", "s-bad"] };
+function renderFleet(q = "", f = "all") {
+  q = q.toLowerCase();
+  document.getElementById("fleetBody").innerHTML = FLEET
+    .filter(d => (f === "all" || d.s === f) && (d.id + d.site).toLowerCase().includes(q))
+    .map(d => `<tr>
+      <td><b>${d.id}</b>${d.note ? `<br><span style="font-size:11px;color:var(--faint)">${d.note}</span>` : ""}</td>
+      <td>${d.site}</td>
+      <td><div class="bar"><i class="${d.bat < 25 ? "warn" : ""}" style="width:${d.bat}%"></i></div><span style="font-size:11px;color:var(--faint)">${d.bat}%</span></td>
+      <td style="font-family:'Orbitron';font-size:11.5px">${d.fw}</td>
+      <td><span class="st ${S_LABEL[d.s][1]}">${S_LABEL[d.s][0]}</span></td>
+      <td><button class="mini" onclick="toast('✦ Ping sent — ${d.id} LED flashing')">Ping</button></td></tr>`).join("");
+}
+renderFleet();
+document.querySelectorAll("#fleetFilters button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#fleetFilters button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); fleetFilter = b.dataset.f;
+  renderFleet(document.querySelector("#view-fleet .searchbar").value, fleetFilter);
+});
+
+/* ---- modules ---- */
+const MODULES = [
+  { n: "Hydraulic Press — Emergency Shutdown", c: "Safety", dur: "18 min", comp: 96, learners: 214 },
+  { n: "Lockout / Tagout Basics", c: "Safety", dur: "14 min", comp: 94, learners: 380 },
+  { n: "HVAC Compressor Teardown", c: "Repair", dur: "26 min", comp: 87, learners: 97 },
+  { n: "Conveyor Jam Recovery", c: "Repair", dur: "21 min", comp: 89, learners: 168 },
+  { n: "Difficult Customer De-escalation", c: "Soft Skills", dur: "16 min", comp: 92, learners: 512 },
+  { n: "Consultative Sales Script v3", c: "Soft Skills", dur: "19 min", comp: 84, learners: 305 },
+];
+function renderMods(f = "all") {
+  document.getElementById("modGrid").innerHTML = MODULES
+    .filter(m => f === "all" || m.c === f)
+    .map(m => `<div class="card mod">
+      <div class="cat">${m.c}</div><h4>${m.n}</h4>
+      <div class="meta">${m.dur} · ${m.learners} learners enrolled</div>
+      <div class="bar"><i style="width:${m.comp}%"></i></div>
+      <div class="pct">${m.comp}% COMPLETION</div>
+    </div>`).join("");
+}
+renderMods();
+document.querySelectorAll("#modFilters button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#modFilters button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); renderMods(b.dataset.f);
+});
+
+/* ---- learners (search + sort) ---- */
+const LEARNERS = [
+  { n: "Aina Rahman", d: "Assembly A · Detroit", done: 11, score: 91, lvl: "Advanced" },
+  { n: "Marcus Lee", d: "Warehouse · Memphis", done: 7, score: 78, lvl: "Intermediate" },
+  { n: "Priya Nair", d: "Retail East", done: 14, score: 94, lvl: "Advanced" },
+  { n: "Tom Okafor", d: "Field Service", done: 5, score: 71, lvl: "Intermediate" },
+  { n: "Sofia Reyes", d: "Assembly B · Austin", done: 9, score: 85, lvl: "Intermediate" },
+  { n: "Daniel Wong", d: "Retail West", done: 3, score: 62, lvl: "Beginner" },
+  { n: "Fatimah Zahra", d: "Call Center", done: 12, score: 89, lvl: "Advanced" },
+  { n: "Jake Miller", d: "Warehouse · Memphis", done: 2, score: 55, lvl: "Beginner" },
+];
+let learnerQ = "", learnerSort = { k: "score", dir: -1 };
+function sortLearners(k) {
+  learnerSort = { k, dir: learnerSort.k === k ? -learnerSort.dir : -1 };
+  renderLearners();
+}
+function renderLearners() {
+  const q = learnerQ.toLowerCase();
+  const rows = LEARNERS
+    .filter(l => (l.n + l.d).toLowerCase().includes(q))
+    .sort((a, b) => {
+      const va = a[learnerSort.k], vb = b[learnerSort.k];
+      return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * learnerSort.dir;
+    });
+  document.getElementById("learnerBody").innerHTML = rows.map(l => `<tr>
+    <td><b>${l.n}</b></td><td>${l.d}</td><td>${l.done}/14</td>
+    <td><div class="bar"><i style="width:${l.score}%"></i></div><span style="font-size:11px;color:var(--faint)">${l.score}</span></td>
+    <td><span class="st ${l.lvl === "Advanced" ? "s-ok" : l.lvl === "Intermediate" ? "s-warn" : "s-bad"}">${l.lvl}</span></td></tr>`).join("");
+}
+renderLearners();
+
+/* ---- alerts ---- */
+const ALERTS = [
+  { t: "Step-5 failure spike — Hydraulic Press v2.3", d: "41% failure rate over 72h · AI root-cause: valve indicator outside FOV · fix staged in v2.4", s: "bad" },
+  { t: "AUS-212 hardware fault", d: "Won't boot after drop event · RMA auto-raised · loaner assigned from spares pool", s: "bad" },
+  { t: "Monday safety drill — 2 headsets under 20% charge", d: "AUS-207, MEM-311 · charging reminder sent to site leads", s: "warn" },
+  { t: "Memphis skill average below target", d: "83 vs target 85 · AI suggests enabling coaching hints for Beginner cohort", s: "warn" },
+];
+let alertsOpen = ALERTS.length;
+function renderAlerts() {
+  document.getElementById("alertBody").innerHTML = ALERTS.map((a, i) => `
+    <tr class="${a.done ? "resolved" : ""}">
+      <td><b>${a.t}</b><br><span style="font-size:12px;color:var(--faint)">${a.d}</span></td>
+      <td style="width:1%">${a.done ? '<span class="st s-ok">Resolved</span>' : `<span class="st ${a.s === "bad" ? "s-bad" : "s-warn"}">${a.s === "bad" ? "Critical" : "Watch"}</span>`}</td>
+      <td style="width:1%">${a.done ? "" : `<button class="mini" onclick="resolveAlert(${i})">Resolve</button>`}</td>
+    </tr>`).join("");
+  document.getElementById("alertCount").textContent = alertsOpen;
+}
+function resolveAlert(i) { ALERTS[i].done = true; alertsOpen--; renderAlerts(); }
+renderAlerts();
+
+/* ---- scenario studio deploy pipeline ---- */
+let deploying = false;
+function deploy() {
+  if (deploying) return; deploying = true;
+  const btn = document.getElementById("deployBtn"), note = document.getElementById("deployNote");
+  btn.disabled = true; btn.textContent = "Deploying…";
+  const steps = [
+    ["st2", "Staging build to 3 sites…", 1600],
+    ["st3", "Installing on 54 headsets…", 2400],
+    ["st4", "v2.4 LIVE across the fleet ✓", 1400],
+  ];
+  let t = 0;
+  steps.forEach(([id, msg, ms], idx) => {
+    t += ms;
+    setTimeout(() => {
+      const el = document.getElementById(id);
+      el.classList.remove("doing"); el.classList.add(idx === steps.length - 1 ? "done" : "done");
+      el.querySelector("span").textContent = "done";
+      note.textContent = msg;
+      if (idx < steps.length - 1) {
+        const nxt = document.getElementById(steps[idx + 1][0]);
+        nxt.classList.add("doing"); nxt.querySelector("span").textContent = "running…";
+      } else {
+        btn.textContent = "✓ Deployed";
+        pushFeed("Scenario v2.4 deployed fleet-wide — 54/54 headsets updated");
+      }
+    }, t);
+  });
+  document.getElementById("st2").classList.add("doing");
+  document.getElementById("st2").querySelector("span").textContent = "running…";
+}
+
+/* ---- copilot ---- */
+const QA = [
+  ["Why did Equipment Repair completion drop this week?",
+   "Root cause isolated:\n\nThe drop (-12%) is concentrated in the HVAC Compressor Teardown sim, steps 4–6. Gaze telemetry shows 41% of learners never look at the valve indicator before the timeout — it sits outside the primary field of view on the new headset lens profile.\n\nFix: v2.4 moves the indicator into primary FOV and adds a coaching hint. The build passed validation and is staged in Scenario Studio — one click to deploy."],
+  ["Which headsets need attention before Monday's safety drill?",
+   "Three units:\n\n• AUS-207 — 17% charge. Reminder sent to the Austin site lead; needs dock by 2pm Sunday.\n• MEM-311 — 12% charge + firmware 5.2.0 pending. Will auto-update once docked.\n• AUS-212 — hardware fault (won't boot). RMA raised; loaner MEM-SPARE-2 has been assigned and pre-loaded with Monday's drill.\n\nEverything else in the fleet is green."],
+  ["Draft a summary of this month's training ROI for the board",
+   "Draft ready:\n\n\"In June, 348 VR sessions were completed across 3 sites with a 94.2% completion rate. Automation handled scheduling, scoring and fleet management — saving an estimated 126 ops-hours (≈ RM 18,900 at loaded cost).\n\nSkill scores rose 5.2 points fleet-wide; time-to-competency for new hires fell 22%. Safety-incident proxies in VR (missed lockout steps) declined 31%, leading-indicator for on-floor incidents.\n\nRecommendation: expand the Beginner coaching-hint program to Memphis, projected +3.8% site average.\"\n\nWant the full pack with charts? Head to Reports → Training ROI summary."],
+];
+function typeReply(log, full) {
+  const ai = document.createElement("div");
+  ai.className = "msg m-ai"; log.appendChild(ai); log.scrollTop = log.scrollHeight;
+  let p = 0;
+  const t = setInterval(() => {
+    p += 3; ai.textContent = full.slice(0, p); log.scrollTop = log.scrollHeight;
+    if (p >= full.length) clearInterval(t);
+  }, 11);
+}
+function ask(i) {
+  const log = document.getElementById("chatlog");
+  log.insertAdjacentHTML("beforeend", `<div class="msg m-user">${QA[i][0]}</div>`);
+  typeReply(log, QA[i][1]);
+}
+function freeAsk() {
+  const inp = document.getElementById("chatInput"); const q = inp.value.trim(); if (!q) return;
+  inp.value = "";
+  const log = document.getElementById("chatlog");
+  log.insertAdjacentHTML("beforeend", `<div class="msg m-user">${q.replace(/</g, "&lt;")}</div>`);
+  typeReply(log, "In the live product I'd answer that from your real telemetry — sessions, headsets, scores and costs — with linked evidence.\n\nThis demo has three prepared examples above; in production every question works like those.");
+}
+
+/* ---- report generator ---- */
+function genReport() {
+  const btn = document.getElementById("genBtn");
+  const scope = repScope.value, type = repType.value, period = repPeriod.value;
+  btn.innerHTML = '<span class="spinner"></span>Drafting…'; btn.disabled = true;
+  setTimeout(() => {
+    btn.innerHTML = "✦ Generate"; btn.disabled = false;
+    document.getElementById("repOut").innerHTML = `
+      <div class="card" style="margin-top:4px">
+        <h3>${type} — ${scope}</h3>
+        <div class="h-sub">${period} · drafted by Nexora AI in 7.8s · awaiting sign-off</div>
+        <p style="font-size:13px;margin:0 0 10px"><b style="color:var(--cyan)">EXECUTIVE SUMMARY:</b>
+        348 sessions completed at 94.2% completion (+3.1 pts). Automation absorbed 126 ops-hours of scheduling,
+        scoring and fleet work. Skill scores +5.2 fleet-wide; new-hire time-to-competency −22%. One open risk:
+        Hydraulic Press step-5 failure spike — fix staged (v2.4) and one click from deployment.</p>
+        <p style="font-size:12px;color:var(--faint);margin:0 0 14px">Includes: completion trends · skill heatmaps · fleet health · cost-per-trained-employee · AI recommendations with telemetry citations.</p>
+        <button class="btn btn-neon" onclick="toast()">⤓ Download PDF</button>
+        <button class="btn btn-ghost" onclick="toast()" style="margin-left:8px">Send to stakeholders</button>
+      </div>`;
+  }, 1500);
+}
+
+/* ---- live feed ---- */
+const FEED_POOL = [
+  "Auto-scheduled 14 sessions for Detroit night shift",
+  "Learner Priya Nair certified: Customer De-escalation · score 94",
+  "Firmware 5.2.1 rollout complete — crash rate 0.02%",
+  "Anomaly engine cleared: Memphis latency spike was Wi-Fi AP reboot",
+  "Weekly skill digest delivered to 4 site managers",
+];
+let feedIdx = 0;
+function pushFeed(text) {
+  const el = document.createElement("div");
+  el.className = "feed-item feed-new";
+  el.innerHTML = `<i></i><div>${text}<div><span>just now</span></div></div>`;
+  const feed = document.getElementById("feed");
+  feed.prepend(el);
+  if (feed.children.length > 6) feed.lastElementChild.remove();
+}
+setInterval(() => { if (feedIdx < FEED_POOL.length) pushFeed(FEED_POOL[feedIdx++]); }, 8000);
+
+/* ---- toast ---- */
+function toast(msg) {
+  let el = document.getElementById("toast");
+  if (!el) {
+    el = document.createElement("div"); el.id = "toast";
+    el.style.cssText = "position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:rgba(10,13,38,0.95);border:1px solid rgba(34,224,245,0.5);color:#e8ecff;padding:12px 22px;border-radius:999px;font-size:12.5px;font-weight:600;z-index:99;box-shadow:0 0 24px rgba(34,224,245,0.3)";
+    document.body.appendChild(el);
+  }
+  el.textContent = msg || "✦ Demo action — wired to live systems in production";
+  el.style.display = "block";
+  clearTimeout(window.__tt); window.__tt = setTimeout(() => el.style.display = "none", 2400);
+}
+</script>
+</body>
+</html>
+  
